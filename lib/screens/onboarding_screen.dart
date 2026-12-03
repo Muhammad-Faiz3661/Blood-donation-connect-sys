@@ -22,6 +22,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _confirmPasswordController = TextEditingController();
   AccountRole _role = AccountRole.recipient;
   String _bloodGroup = 'O+';
+  bool _showPassword = false;
   bool _saving = false;
   bool _isCreatingProfile = false;
   String? _loginError;
@@ -288,10 +289,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _passwordController,
-                          obscureText: true,
-                          decoration: const InputDecoration(
+                          obscureText: !_showPassword,
+                          decoration: InputDecoration(
                             labelText: 'Create password',
                             prefixIcon: Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              onPressed: () => setState(
+                                () => _showPassword = !_showPassword,
+                              ),
+                              tooltip: _showPassword
+                                  ? 'Hide password'
+                                  : 'Show password',
+                              icon: Icon(
+                                _showPassword
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                              ),
+                            ),
                           ),
                           validator: (value) =>
                               value == null || value.length < 8
@@ -301,10 +315,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _confirmPasswordController,
-                          obscureText: true,
-                          decoration: const InputDecoration(
+                          obscureText: !_showPassword,
+                          decoration: InputDecoration(
                             labelText: 'Confirm password',
                             prefixIcon: Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              onPressed: () => setState(
+                                () => _showPassword = !_showPassword,
+                              ),
+                              tooltip: _showPassword
+                                  ? 'Hide password'
+                                  : 'Show password',
+                              icon: Icon(
+                                _showPassword
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                              ),
+                            ),
                           ),
                           validator: (value) =>
                               value != _passwordController.text
@@ -364,10 +391,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _passwordController,
-                          obscureText: true,
-                          decoration: const InputDecoration(
+                          obscureText: !_showPassword,
+                          decoration: InputDecoration(
                             labelText: 'Password',
                             prefixIcon: Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              onPressed: () => setState(
+                                () => _showPassword = !_showPassword,
+                              ),
+                              tooltip: _showPassword
+                                  ? 'Hide password'
+                                  : 'Show password',
+                              icon: Icon(
+                                _showPassword
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                              ),
+                            ),
                           ),
                           validator: (value) =>
                               value == null || value.isEmpty
