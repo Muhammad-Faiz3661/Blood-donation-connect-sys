@@ -413,6 +413,8 @@ class _FindDonorsPageState extends State<_FindDonorsPage> {
   @override
   Widget build(BuildContext context) {
     final query = _searchController.text.trim().toLowerCase();
+    final userLocation =
+        widget.controller.currentUser!.location.trim().toLowerCase();
     final matches = widget.controller.availableDonors.where((donor) {
       final sameGroup =
           _bloodGroup == _anyBloodGroup || donor.bloodGroup == _bloodGroup;
@@ -420,7 +422,13 @@ class _FindDonorsPageState extends State<_FindDonorsPage> {
           donor.location.toLowerCase().contains(query) ||
           donor.name.toLowerCase().contains(query);
       return sameGroup && matchesSearch;
-    }).toList();
+    }).toList()
+      ..sort((a, b) {
+        final aSameArea = a.location.trim().toLowerCase() == userLocation;
+        final bSameArea = b.location.trim().toLowerCase() == userLocation;
+        if (aSameArea != bSameArea) return aSameArea ? -1 : 1;
+        return a.name.compareTo(b.name);
+      });
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -428,7 +436,8 @@ class _FindDonorsPageState extends State<_FindDonorsPage> {
         const _PageHeading(
           eyebrow: 'RECIPIENT PORTAL',
           title: 'Find a donor',
-          subtitle: 'Search available donors by blood group and area.',
+          subtitle:
+              'Search available donors by blood group and area. Donors in your area appear first.',
         ),
         const SizedBox(height: 18),
         DropdownButtonFormField<String>(
