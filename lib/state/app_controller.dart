@@ -63,6 +63,16 @@ class AppController extends ChangeNotifier {
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
+  bool hasActiveRequestWithDonor(String donorId) {
+    final requester = currentUser;
+    if (requester == null) return false;
+    return _requests.any((request) =>
+        request.requesterId == requester.id &&
+        request.donorId == donorId &&
+        (request.status == RequestStatus.pending ||
+            request.status == RequestStatus.accepted));
+  }
+
   AppUser? userById(String id) {
     for (final user in _users) {
       if (user.id == id) return user;
@@ -149,14 +159,21 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> createRequest({
+  Future<bool> createRequest({
     required AppUser donor,
     required String hospital,
     required String location,
     required String note,
   }) async {
     final requester = currentUser;
-    if (requester == null || donor.role != AccountRole.donor) return;
+    if (requester == null ||
+        requester.role != AccountRole.recipient ||
+        donor.role != AccountRole.donor ||
+        donor.id == requester.id ||
+        !_users.any((user) => user.id == donor.id) ||
+        hasActiveRequestWithDonor(donor.id)) {
+      return false;
+    }
     final request = DonationRequest(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       donorId: donor.id,
@@ -172,6 +189,7 @@ class AppController extends ChangeNotifier {
     _requests = [..._requests, request];
     await _store.saveRequests(_requests);
     notifyListeners();
+    return true;
   }
 
   Future<void> updateRequestStatus(

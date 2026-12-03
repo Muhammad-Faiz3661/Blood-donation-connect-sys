@@ -491,6 +491,8 @@ class _FindDonorsPageState extends State<_FindDonorsPage> {
           for (final donor in matches)
             _DonorCard(
               donor: donor,
+                hasActiveRequest: widget.controller
+                    .hasActiveRequestWithDonor(donor.id),
               onRequest: () => _showRequestDialog(context, donor),
             ),
       ],
@@ -567,7 +569,7 @@ class _FindDonorsPageState extends State<_FindDonorsPage> {
 
     if (confirmed == true && mounted) {
       final messenger = ScaffoldMessenger.of(context);
-      await widget.controller.createRequest(
+      final created = await widget.controller.createRequest(
         donor: donor,
         hospital: hospitalController.text,
         location: locationController.text,
@@ -575,7 +577,13 @@ class _FindDonorsPageState extends State<_FindDonorsPage> {
       );
       if (mounted) {
         messenger.showSnackBar(
-          const SnackBar(content: Text('Request sent to the donor.')),
+          SnackBar(
+            content: Text(
+              created
+                  ? 'Request sent to the donor.'
+                  : 'Request not sent. This donor may already have an active request from you.',
+            ),
+          ),
         );
       }
     }
@@ -586,9 +594,14 @@ class _FindDonorsPageState extends State<_FindDonorsPage> {
 }
 
 class _DonorCard extends StatelessWidget {
-  const _DonorCard({required this.donor, required this.onRequest});
+  const _DonorCard({
+    required this.donor,
+    required this.hasActiveRequest,
+    required this.onRequest,
+  });
 
   final AppUser donor;
+  final bool hasActiveRequest;
   final VoidCallback onRequest;
 
   @override
@@ -637,9 +650,16 @@ class _DonorCard extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: onRequest,
-                  icon: const Icon(Icons.send_outlined, size: 18),
-                  label: const Text('Send a request'),
+                  onPressed: hasActiveRequest ? null : onRequest,
+                  icon: Icon(
+                    hasActiveRequest
+                        ? Icons.check_circle_outline
+                        : Icons.send_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    hasActiveRequest ? 'Request already active' : 'Send a request',
+                  ),
                 ),
               ),
             ],
