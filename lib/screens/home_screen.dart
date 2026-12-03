@@ -945,6 +945,15 @@ class _ProfilePage extends StatelessWidget {
           label: 'Blood group',
           value: user.bloodGroup,
         ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => _editProfile(context, user),
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text('Edit personal details'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+          ),
+        ),
         const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1027,6 +1036,124 @@ class _ProfilePage extends StatelessWidget {
               'Pulse helps people connect. A hospital or qualified medical professional must confirm blood type, eligibility, and arrangements.',
         ),
       ],
+    );
+  }
+
+  Future<void> _editProfile(BuildContext context, AppUser user) async {
+    final formKey = GlobalKey<FormState>();
+    final nameController = TextEditingController(text: user.name);
+    final phoneController = TextEditingController(text: user.phone);
+    final locationController = TextEditingController(text: user.location);
+    var selectedBloodGroup = user.bloodGroup;
+    var updated = false;
+
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: const Text('Edit personal details'),
+            content: SizedBox(
+              width: 420,
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextFormField(
+                        controller: nameController,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: const InputDecoration(labelText: 'Full name'),
+                        validator: (value) =>
+                            value == null || value.trim().length < 2
+                                ? 'Enter your name'
+                                : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: phoneController,
+                        keyboardType: TextInputType.phone,
+                        decoration:
+                            const InputDecoration(labelText: 'Phone number'),
+                        validator: (value) =>
+                            value == null || value.trim().length < 7
+                                ? 'Enter a valid contact number'
+                                : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: locationController,
+                        textCapitalization: TextCapitalization.words,
+                        decoration:
+                            const InputDecoration(labelText: 'City or area'),
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                                ? 'Enter your city or area'
+                                : null,
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedBloodGroup,
+                        decoration:
+                            const InputDecoration(labelText: 'Blood group'),
+                        items: bloodGroups
+                            .map((group) => DropdownMenuItem(
+                                  value: group,
+                                  child: Text(group),
+                                ))
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setDialogState(() => selectedBloodGroup = value);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (formKey.currentState!.validate()) {
+                    Navigator.pop(dialogContext, true);
+                  }
+                },
+                child: const Text('Save changes'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (confirmed != true) return;
+
+      updated = await controller.updateProfile(
+        name: nameController.text,
+        phone: phoneController.text,
+        location: locationController.text,
+        bloodGroup: selectedBloodGroup,
+      );
+    } finally {
+      nameController.dispose();
+      phoneController.dispose();
+      locationController.dispose();
+    }
+
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          updated
+              ? 'Profile details updated.'
+              : 'Profile details could not be updated. Check the information and try again.',
+        ),
+      ),
     );
   }
 

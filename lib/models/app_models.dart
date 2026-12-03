@@ -45,15 +45,19 @@ class AppUser {
   final bool isAvailable;
 
   AppUser copyWith({
+    String? name,
+    String? phone,
+    String? location,
+    String? bloodGroup,
     bool? isAvailable,
     String? passwordSalt,
     String? passwordHash,
   }) => AppUser(
         id: id,
-        name: name,
-        phone: phone,
-        location: location,
-        bloodGroup: bloodGroup,
+        name: name ?? this.name,
+        phone: phone ?? this.phone,
+        location: location ?? this.location,
+        bloodGroup: bloodGroup ?? this.bloodGroup,
         role: role,
         passwordSalt: passwordSalt ?? this.passwordSalt,
         passwordHash: passwordHash ?? this.passwordHash,

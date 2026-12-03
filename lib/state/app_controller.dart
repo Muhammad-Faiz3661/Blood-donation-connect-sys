@@ -159,6 +159,38 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<bool> updateProfile({
+    required String name,
+    required String phone,
+    required String location,
+    required String bloodGroup,
+  }) async {
+    final user = currentUser;
+    final trimmedName = name.trim();
+    final trimmedPhone = phone.trim();
+    final trimmedLocation = location.trim();
+    if (user == null ||
+        trimmedName.length < 2 ||
+        trimmedPhone.length < 7 ||
+        trimmedLocation.isEmpty ||
+        !bloodGroups.contains(bloodGroup)) {
+      return false;
+    }
+
+    final updatedUser = user.copyWith(
+      name: trimmedName,
+      phone: trimmedPhone,
+      location: trimmedLocation,
+      bloodGroup: bloodGroup,
+    );
+    _users = _users
+        .map((item) => item.id == user.id ? updatedUser : item)
+        .toList();
+    await _store.saveUsers(_users);
+    notifyListeners();
+    return true;
+  }
+
   Future<bool> createRequest({
     required AppUser donor,
     required String hospital,

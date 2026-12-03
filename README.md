@@ -27,6 +27,7 @@ flutter run
 - View profile information in a dedicated, redesigned Profile tab with a
   profile header, blood group badge, personal-detail cards, and account ID
   copy option.
+- Update your name, phone, location, and blood group from the Profile tab.
 - Switch or log out of the current account from the Profile tab. The account
   ID can be copied directly for future login.
 - Existing profiles created before password login was added set a password on
