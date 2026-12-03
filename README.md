@@ -32,6 +32,7 @@ flutter run
 - Existing profiles created before password login was added set a password on
   their first login.
 - Search available donor profiles by blood group and location.
+- See a pending-request count on the relevant navigation tab.
 - Send a request with a hospital or clinic and optional note.
 - Accepting a request reveals contact details to the two profiles involved.
 - Donors can pause or resume appearing in searches; recipients can cancel

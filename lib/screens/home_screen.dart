@@ -21,11 +21,24 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = widget.controller.currentUser!;
     final isDonor = user.role == AccountRole.donor;
     final wideLayout = MediaQuery.sizeOf(context).width >= 800;
+    final pendingRequestCount = isDonor
+        ? widget.controller.incomingRequests
+            .where((request) => request.status == RequestStatus.pending)
+            .length
+        : widget.controller.outgoingRequests
+            .where((request) => request.status == RequestStatus.pending)
+            .length;
     final destinations = isDonor
-        ? const [
+        ? [
             NavigationDestination(
-              icon: Icon(Icons.inbox_outlined),
-              selectedIcon: Icon(Icons.inbox),
+              icon: _RequestBadge(
+                count: pendingRequestCount,
+                child: Icon(Icons.inbox_outlined),
+              ),
+              selectedIcon: _RequestBadge(
+                count: pendingRequestCount,
+                child: Icon(Icons.inbox),
+              ),
               label: 'Requests',
             ),
             NavigationDestination(
@@ -39,15 +52,21 @@ class _HomeScreenState extends State<HomeScreen> {
               label: 'Profile',
             ),
           ]
-        : const [
+        : [
             NavigationDestination(
               icon: Icon(Icons.search),
               selectedIcon: Icon(Icons.manage_search),
               label: 'Find donors',
             ),
             NavigationDestination(
-              icon: Icon(Icons.assignment_outlined),
-              selectedIcon: Icon(Icons.assignment),
+              icon: _RequestBadge(
+                count: pendingRequestCount,
+                child: Icon(Icons.assignment_outlined),
+              ),
+              selectedIcon: _RequestBadge(
+                count: pendingRequestCount,
+                child: Icon(Icons.assignment),
+              ),
               label: 'My requests',
             ),
             NavigationDestination(
@@ -159,6 +178,20 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
     );
   }
+}
+
+class _RequestBadge extends StatelessWidget {
+  const _RequestBadge({required this.count, required this.child});
+
+  final int count;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Badge(
+        isLabelVisible: count > 0,
+        label: Text(count > 99 ? '99+' : '$count'),
+        child: child,
+      );
 }
 
 class _DonorInbox extends StatelessWidget {
