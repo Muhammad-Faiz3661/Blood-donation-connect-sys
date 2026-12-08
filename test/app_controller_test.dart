@@ -50,6 +50,24 @@ AppUser _user(String id, AccountRole role) => AppUser(
       role: role,
     );
 
+DonationRequest _request({
+  String id = 'request',
+  RequestStatus status = RequestStatus.pending,
+}) =>
+    DonationRequest(
+      id: id,
+      donorId: 'donor',
+      requesterId: 'recipient',
+      requesterName: 'Recipient',
+      requesterPhone: '1234567890',
+      bloodGroup: 'O+',
+      location: 'City',
+      hospital: 'Central Hospital',
+      note: '',
+      createdAt: DateTime.fromMicrosecondsSinceEpoch(123),
+      status: status,
+    );
+
 void main() {
   test('request IDs remain unique when requests share a timestamp', () async {
     final store = _MemoryStore(
@@ -78,6 +96,60 @@ void main() {
     }
 
     expect(controller.requests.map((request) => request.id).toSet(), hasLength(2));
+    controller.dispose();
+  });
+
+  test('request status changes require the right account and transition', () async {
+    final store = _MemoryStore(
+      users: [
+        _user('recipient', AccountRole.recipient),
+        _user('donor', AccountRole.donor),
+      ],
+      requests: [_request()],
+      currentUserId: 'recipient',
+    );
+    final controller = AppController(store: store);
+    await controller.initialize();
+
+    expect(
+      await controller.updateRequestStatus('request', RequestStatus.accepted),
+      isFalse,
+    );
+    expect(
+      await controller.updateRequestStatus('request', RequestStatus.cancelled),
+      isTrue,
+    );
+    expect(
+      await controller.updateRequestStatus('request', RequestStatus.cancelled),
+      isFalse,
+    );
+    controller.dispose();
+  });
+
+  test('donors can accept and complete but cannot cancel requests', () async {
+    final store = _MemoryStore(
+      users: [
+        _user('recipient', AccountRole.recipient),
+        _user('donor', AccountRole.donor),
+      ],
+      requests: [_request()],
+      currentUserId: 'donor',
+    );
+    final controller = AppController(store: store);
+    await controller.initialize();
+
+    expect(
+      await controller.updateRequestStatus('request', RequestStatus.cancelled),
+      isFalse,
+    );
+    expect(
+      await controller.updateRequestStatus('request', RequestStatus.accepted),
+      isTrue,
+    );
+    expect(
+      await controller.updateRequestStatus('request', RequestStatus.completed),
+      isTrue,
+    );
     controller.dispose();
   });
 }

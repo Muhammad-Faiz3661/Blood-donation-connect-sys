@@ -228,10 +228,34 @@ class AppController extends ChangeNotifier {
     return true;
   }
 
-  Future<void> updateRequestStatus(
+  Future<bool> updateRequestStatus(
     String requestId,
     RequestStatus status,
   ) async {
+    final user = currentUser;
+    final requestIndex =
+        _requests.indexWhere((request) => request.id == requestId);
+    if (user == null || requestIndex == -1) return false;
+
+    final request = _requests[requestIndex];
+    final isDonor = user.role == AccountRole.donor && user.id == request.donorId;
+    final isRequester =
+        user.role == AccountRole.recipient && user.id == request.requesterId;
+    final canUpdate = switch (request.status) {
+      RequestStatus.pending =>
+        (isDonor &&
+                (status == RequestStatus.accepted ||
+                    status == RequestStatus.declined)) ||
+            (isRequester && status == RequestStatus.cancelled),
+      RequestStatus.accepted =>
+        isDonor && status == RequestStatus.completed,
+      RequestStatus.declined ||
+      RequestStatus.completed ||
+      RequestStatus.cancelled =>
+        false,
+    };
+    if (!canUpdate) return false;
+
     _requests = _requests
         .map((request) => request.id == requestId
             ? request.copyWith(status: status)
@@ -239,6 +263,7 @@ class AppController extends ChangeNotifier {
         .toList();
     await _store.saveRequests(_requests);
     notifyListeners();
+    return true;
   }
 
   String _newUserId() {
