@@ -174,7 +174,7 @@ class AppController extends ChangeNotifier {
     final trimmedLocation = location.trim();
     if (user == null ||
         trimmedName.length < 2 ||
-        trimmedPhone.length < 7 ||
+        !isValidPhoneNumber(trimmedPhone) ||
         trimmedLocation.isEmpty ||
         !bloodGroups.contains(bloodGroup)) {
       return false;

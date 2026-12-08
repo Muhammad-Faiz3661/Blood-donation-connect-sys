@@ -250,7 +250,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             prefixIcon: Icon(Icons.phone_outlined),
                           ),
                           validator: (value) =>
-                              value == null || value.trim().length < 7
+                              value == null || !isValidPhoneNumber(value)
                                   ? 'Enter a valid contact number'
                                   : null,
                         ),

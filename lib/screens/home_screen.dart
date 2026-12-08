@@ -1077,7 +1077,7 @@ class _ProfilePage extends StatelessWidget {
                         decoration:
                             const InputDecoration(labelText: 'Phone number'),
                         validator: (value) =>
-                            value == null || value.trim().length < 7
+                            value == null || !isValidPhoneNumber(value)
                                 ? 'Enter a valid contact number'
                                 : null,
                       ),

@@ -13,6 +13,13 @@ const bloodGroups = <String>[
   'O-',
 ];
 
+bool isValidPhoneNumber(String value) {
+  final phone = value.trim();
+  if (!RegExp(r'^\+?[0-9\s().-]+$').hasMatch(phone)) return false;
+  final digitCount = phone.replaceAll(RegExp(r'\D'), '').length;
+  return digitCount >= 7 && digitCount <= 15;
+}
+
 String statusLabel(RequestStatus status) => switch (status) {
       RequestStatus.pending => 'Awaiting response',
       RequestStatus.accepted => 'Accepted',

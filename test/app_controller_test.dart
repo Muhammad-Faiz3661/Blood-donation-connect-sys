@@ -69,6 +69,15 @@ DonationRequest _request({
     );
 
 void main() {
+  test('phone validation accepts common formats and rejects invalid values',
+      () {
+    expect(isValidPhoneNumber('+1 (234) 567-8901'), isTrue);
+    expect(isValidPhoneNumber('123 4567'), isTrue);
+    expect(isValidPhoneNumber('12-34-56'), isFalse);
+    expect(isValidPhoneNumber('1234567abc'), isFalse);
+    expect(isValidPhoneNumber('1234567890123456'), isFalse);
+  });
+
   test('request IDs remain unique when requests share a timestamp', () async {
     final store = _MemoryStore(
       users: [
