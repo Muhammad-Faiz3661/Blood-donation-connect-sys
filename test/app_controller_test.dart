@@ -80,6 +80,10 @@ void main() {
 
   test('search text ignores case and repeated whitespace', () {
     expect(normalizeSearchText('  North   District '), 'north district');
+    expect(
+      normalizeSearchText(' north  district '),
+      normalizeSearchText('North District'),
+    );
   });
 
   test('request IDs remain unique when requests share a timestamp', () async {

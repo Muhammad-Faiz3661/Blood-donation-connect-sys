@@ -447,7 +447,7 @@ class _FindDonorsPageState extends State<_FindDonorsPage> {
   Widget build(BuildContext context) {
     final query = normalizeSearchText(_searchController.text);
     final userLocation =
-        widget.controller.currentUser!.location.trim().toLowerCase();
+        normalizeSearchText(widget.controller.currentUser!.location);
     final matches = widget.controller.availableDonors.where((donor) {
       final sameGroup =
           _bloodGroup == _anyBloodGroup || donor.bloodGroup == _bloodGroup;
@@ -457,8 +457,8 @@ class _FindDonorsPageState extends State<_FindDonorsPage> {
       return sameGroup && matchesSearch;
     }).toList()
       ..sort((a, b) {
-        final aSameArea = a.location.trim().toLowerCase() == userLocation;
-        final bSameArea = b.location.trim().toLowerCase() == userLocation;
+        final aSameArea = normalizeSearchText(a.location) == userLocation;
+        final bSameArea = normalizeSearchText(b.location) == userLocation;
         if (aSameArea != bSameArea) return aSameArea ? -1 : 1;
         return a.name.compareTo(b.name);
       });
