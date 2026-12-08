@@ -78,6 +78,10 @@ void main() {
     expect(isValidPhoneNumber('1234567890123456'), isFalse);
   });
 
+  test('search text ignores case and repeated whitespace', () {
+    expect(normalizeSearchText('  North   District '), 'north district');
+  });
+
   test('request IDs remain unique when requests share a timestamp', () async {
     final store = _MemoryStore(
       users: [

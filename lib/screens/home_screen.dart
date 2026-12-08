@@ -445,15 +445,15 @@ class _FindDonorsPageState extends State<_FindDonorsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final query = _searchController.text.trim().toLowerCase();
+    final query = normalizeSearchText(_searchController.text);
     final userLocation =
         widget.controller.currentUser!.location.trim().toLowerCase();
     final matches = widget.controller.availableDonors.where((donor) {
       final sameGroup =
           _bloodGroup == _anyBloodGroup || donor.bloodGroup == _bloodGroup;
       final matchesSearch = query.isEmpty ||
-          donor.location.toLowerCase().contains(query) ||
-          donor.name.toLowerCase().contains(query);
+          normalizeSearchText(donor.location).contains(query) ||
+          normalizeSearchText(donor.name).contains(query);
       return sameGroup && matchesSearch;
     }).toList()
       ..sort((a, b) {

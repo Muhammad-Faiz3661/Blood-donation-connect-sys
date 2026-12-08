@@ -20,6 +20,9 @@ bool isValidPhoneNumber(String value) {
   return digitCount >= 7 && digitCount <= 15;
 }
 
+String normalizeSearchText(String value) =>
+    value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
 String statusLabel(RequestStatus status) => switch (status) {
       RequestStatus.pending => 'Awaiting response',
       RequestStatus.accepted => 'Accepted',
