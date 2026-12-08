@@ -8,9 +8,12 @@ import '../data/local_store.dart';
 import '../models/app_models.dart';
 
 class AppController extends ChangeNotifier {
-  AppController({LocalStore? store}) : _store = store ?? LocalStore();
+  AppController({LocalStore? store, DateTime Function()? now})
+      : _store = store ?? LocalStore(),
+        _now = now ?? DateTime.now;
 
   final LocalStore _store;
+  final DateTime Function() _now;
   List<AppUser> _users = [];
   List<DonationRequest> _requests = [];
   String? _currentUserId;
@@ -206,8 +209,9 @@ class AppController extends ChangeNotifier {
         hasActiveRequestWithDonor(donor.id)) {
       return false;
     }
+    final createdAt = _now();
     final request = DonationRequest(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: _newRequestId(createdAt),
       donorId: donor.id,
       requesterId: requester.id,
       requesterName: requester.name,
@@ -216,7 +220,7 @@ class AppController extends ChangeNotifier {
       location: location.trim(),
       hospital: hospital.trim(),
       note: note.trim(),
-      createdAt: DateTime.now(),
+      createdAt: createdAt,
     );
     _requests = [..._requests, request];
     await _store.saveRequests(_requests);
@@ -242,6 +246,17 @@ class AppController extends ChangeNotifier {
     var id = baseId;
     var suffix = 1;
     while (_users.any((user) => user.id == id)) {
+      id = '$baseId-$suffix';
+      suffix++;
+    }
+    return id;
+  }
+
+  String _newRequestId(DateTime createdAt) {
+    final baseId = createdAt.microsecondsSinceEpoch.toString();
+    var id = baseId;
+    var suffix = 1;
+    while (_requests.any((request) => request.id == id)) {
       id = '$baseId-$suffix';
       suffix++;
     }
