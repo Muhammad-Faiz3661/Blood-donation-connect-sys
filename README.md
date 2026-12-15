@@ -19,6 +19,8 @@ availability and respond to requests.
 - Manage donor availability and accept, decline, or complete incoming requests.
 - Share contact details between the two profiles after a request is accepted.
 - Edit profile details, copy the account ID, and log out from the Profile tab.
+- Choose a light or dark appearance, or follow the device theme; the choice is
+  saved on the device and transitions smoothly.
 
 ## Getting started
 

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 import '../data/local_store.dart';
 import '../models/app_models.dart';
@@ -17,6 +17,7 @@ class AppController extends ChangeNotifier {
   List<AppUser> _users = [];
   List<DonationRequest> _requests = [];
   String? _currentUserId;
+  ThemeMode themeMode = ThemeMode.system;
   bool isLoading = true;
 
   AppUser? get currentUser {
@@ -33,11 +34,24 @@ class AppController extends ChangeNotifier {
     _users = await _store.loadUsers();
     _requests = await _store.loadRequests();
     _currentUserId = await _store.loadCurrentUserId();
+    final savedThemeMode = await _store.loadThemeMode();
+    themeMode = ThemeMode.values.firstWhere(
+      (mode) => mode.name == savedThemeMode,
+      orElse: () => ThemeMode.system,
+    );
     if (!_users.any((user) => user.id == _currentUserId)) {
       _currentUserId = null;
     }
     isLoading = false;
     notifyListeners();
+  }
+
+  Future<bool> setThemeMode(ThemeMode mode) async {
+    final saved = await _store.saveThemeMode(mode.name);
+    if (!saved) return false;
+    themeMode = mode;
+    notifyListeners();
+    return true;
   }
 
   List<AppUser> get availableDonors => _users

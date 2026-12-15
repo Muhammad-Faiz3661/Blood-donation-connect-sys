@@ -8,6 +8,7 @@ class LocalStore {
   static const _usersKey = 'pulse.users';
   static const _requestsKey = 'pulse.requests';
   static const _currentUserKey = 'pulse.currentUser';
+  static const _themeModeKey = 'pulse.themeMode';
 
   Future<List<AppUser>> loadUsers() async {
     final prefs = await SharedPreferences.getInstance();
@@ -22,6 +23,16 @@ class LocalStore {
   Future<String?> loadCurrentUserId() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_currentUserKey);
+  }
+
+  Future<String?> loadThemeMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_themeModeKey);
+  }
+
+  Future<bool> saveThemeMode(String themeMode) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.setString(_themeModeKey, themeMode);
   }
 
   Future<void> saveUsers(List<AppUser> users) async {

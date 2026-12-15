@@ -410,7 +410,7 @@ class _HomeStatCard extends StatelessWidget {
                     Text(
                       label,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: const Color(0xFF716B65),
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                     ),
                   ],
@@ -502,7 +502,8 @@ class _IncomingRequestCard extends StatelessWidget {
                       Text(
                         '${request.location} · ${_dateLabel(request.createdAt)}',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: const Color(0xFF716B65),
+                              color:
+                                  Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                       ),
                     ],
@@ -628,7 +629,8 @@ class _AvailabilityPage extends StatelessWidget {
                             : 'Your profile is hidden from donor searches.',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               height: 1.4,
-                              color: const Color(0xFF716B65),
+                              color:
+                                  Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                       ),
                     ],
@@ -753,7 +755,7 @@ class _FindDonorsPageState extends State<_FindDonorsPage> {
         Text(
           '${matches.length} ${matches.length == 1 ? 'donor' : 'donors'} available',
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: const Color(0xFF716B65),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
               ),
         ),
@@ -1014,7 +1016,8 @@ class _OutgoingRequestCard extends StatelessWidget {
                       Text(
                         '${request.hospital} · ${_dateLabel(request.createdAt)}',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: const Color(0xFF716B65),
+                              color:
+                                  Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                       ),
                     ],
@@ -1067,6 +1070,73 @@ class _ProfilePage extends StatelessWidget {
           eyebrow: 'ACCOUNT',
           title: 'Your profile',
           subtitle: 'Your contact details are shared only after a request is accepted.',
+        ),
+        const SizedBox(height: 18),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.palette_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Appearance',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Choose a theme or follow your device setting.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text('System'),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text('Light'),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: Text('Dark'),
+                      ),
+                    ],
+                    selected: {controller.themeMode},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (selection) async {
+                      final saved =
+                          await controller.setThemeMode(selection.first);
+                      if (!saved && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Theme preference could not be saved.'),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: 18),
         Container(
@@ -1170,7 +1240,6 @@ class _ProfilePage extends StatelessWidget {
           'Personal details',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w800,
-                color: const Color(0xFF282321),
               ),
         ),
         const SizedBox(height: 10),
@@ -1204,9 +1273,11 @@ class _ProfilePage extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE8E2DC)),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
           ),
           child: Row(
             children: [
@@ -1230,15 +1301,14 @@ class _ProfilePage extends StatelessWidget {
                     const Text(
                       'Account ID',
                       style: TextStyle(
-                        color: Color(0xFF716B65),
                         fontSize: 12,
                       ),
                     ),
                     const SizedBox(height: 2),
                     SelectableText(
                       user.id,
-                      style: const TextStyle(
-                        color: Color(0xFF282321),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.5,
                       ),
@@ -1267,8 +1337,6 @@ class _ProfilePage extends StatelessWidget {
           icon: const Icon(Icons.switch_account_outlined),
           label: const Text('Switch account'),
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF282321),
-            foregroundColor: Colors.white,
             minimumSize: const Size.fromHeight(52),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
@@ -1422,7 +1490,7 @@ class _ProfilePage extends StatelessWidget {
                 const SizedBox(height: 8),
                 const Text(
                   'You can log in with another account ID or create a new profile after logging out.',
-                  style: TextStyle(color: Color(0xFF716B65), height: 1.4),
+                  style: TextStyle(height: 1.4),
                   ),
                 const SizedBox(height: 8),
                 FilledButton.icon(
@@ -1560,7 +1628,7 @@ class _SimulatedMapCard extends StatelessWidget {
                     '$activityCount '
                     '$activityLabel${activityCount == 1 ? '' : 's'}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: const Color(0xFF716B65),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                   ),
                 ],
@@ -1569,7 +1637,7 @@ class _SimulatedMapCard extends StatelessWidget {
               Text(
                 'Illustrative only · no live location data',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: const Color(0xFF716B65),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
               ),
             ],
@@ -1748,9 +1816,9 @@ class _ProfileDetailTile extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE8E2DC)),
+          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         ),
         child: Row(
           children: [
@@ -1770,16 +1838,16 @@ class _ProfileDetailTile extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(
-                      color: Color(0xFF716B65),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 12,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     value,
-                    style: const TextStyle(
-                      color: Color(0xFF282321),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1809,13 +1877,13 @@ class _PageHeading extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8DEE3),
+              color: Theme.of(context).colorScheme.primaryContainer,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
               eyebrow,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: const Color(0xFFAD3140),
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.0,
                   ),
@@ -1826,7 +1894,7 @@ class _PageHeading extends StatelessWidget {
             title,
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: const Color(0xFF282321),
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
           ),
           const SizedBox(height: 5),
@@ -1834,7 +1902,7 @@ class _PageHeading extends StatelessWidget {
             subtitle,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   height: 1.4,
-                  color: const Color(0xFF716B65),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
           ),
         ],
@@ -1857,7 +1925,7 @@ class _EmptyState extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
         decoration: BoxDecoration(
-          color: const Color(0xFFEFE9E2),
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -1876,7 +1944,7 @@ class _EmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     height: 1.45,
-                    color: const Color(0xFF716B65),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
             ),
           ],
@@ -1972,20 +2040,24 @@ class _InfoBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFFECE9E0),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 19, color: const Color(0xFF7A643D)),
+            Icon(
+              icon,
+              size: 19,
+              color: Theme.of(context).colorScheme.secondary,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 text,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       height: 1.45,
-                      color: const Color(0xFF5E554A),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
               ),
             ),

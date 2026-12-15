@@ -91,13 +91,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final profiles = widget.controller.users;
+    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       body: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFFFF8F7), Color(0xFFF8F5F1), Color(0xFFF1EAE3)],
+            colors: [
+              colorScheme.surfaceContainerLowest,
+              Theme.of(context).scaffoldBackgroundColor,
+              colorScheme.surfaceContainerHigh,
+            ],
           ),
         ),
         child: SafeArea(
@@ -171,7 +176,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                         height: 1.1,
-                        color: const Color(0xFF282321),
+                        color: colorScheme.onSurface,
                       ),
                 ),
                 const SizedBox(height: 10),
@@ -184,7 +189,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   style: Theme.of(context)
                       .textTheme
                       .bodyLarge
-                      ?.copyWith(color: const Color(0xFF716B65), height: 1.45),
+                      ?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        height: 1.45,
+                      ),
                 ),
                 if (profiles.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -354,15 +362,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               ),
                           style: FilledButton.styleFrom(
                             minimumSize: const Size.fromHeight(52),
-                            backgroundColor: const Color(0xFFAD3140),
+                            backgroundColor: colorScheme.primary,
+                            foregroundColor: colorScheme.onPrimary,
                           ),
                         ),
                         const SizedBox(height: 14),
-                        const Text(
+                        Text(
                           'Profiles and requests stay on this device. This app is not an emergency service.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFF77716B),
+                            color: colorScheme.onSurfaceVariant,
                             fontSize: 12,
                             height: 1.4,
                           ),
@@ -435,15 +444,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           label: Text(_saving ? 'Logging in...' : 'Log in'),
                           style: FilledButton.styleFrom(
                             minimumSize: const Size.fromHeight(52),
-                            backgroundColor: const Color(0xFFAD3140),
+                            backgroundColor: colorScheme.primary,
+                            foregroundColor: colorScheme.onPrimary,
                           ),
                         ),
                         const SizedBox(height: 14),
-                        const Text(
+                        Text(
                           'Profiles and requests stay on this device. This app is not an emergency service.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFF77716B),
+                            color: colorScheme.onSurfaceVariant,
                             fontSize: 12,
                             height: 1.4,
                           ),

@@ -1,6 +1,7 @@
 import 'package:blood_donation_connect/data/local_store.dart';
 import 'package:blood_donation_connect/models/app_models.dart';
 import 'package:blood_donation_connect/state/app_controller.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _MemoryStore extends LocalStore {
@@ -15,6 +16,8 @@ class _MemoryStore extends LocalStore {
   List<AppUser> users;
   List<DonationRequest> requests;
   String? currentUserId;
+  String? themeMode;
+  bool themeSaveSucceeds = true;
 
   @override
   Future<List<AppUser>> loadUsers() async => users;
@@ -24,6 +27,16 @@ class _MemoryStore extends LocalStore {
 
   @override
   Future<String?> loadCurrentUserId() async => currentUserId;
+
+  @override
+  Future<String?> loadThemeMode() async => themeMode;
+
+  @override
+  Future<bool> saveThemeMode(String themeMode) async {
+    if (!themeSaveSucceeds) return false;
+    this.themeMode = themeMode;
+    return true;
+  }
 
   @override
   Future<void> saveUsers(List<AppUser> users) async {
@@ -84,6 +97,31 @@ void main() {
       normalizeSearchText(' north  district '),
       normalizeSearchText('North District'),
     );
+  });
+
+  test('theme preference persists across controller initialization', () async {
+    final store = _MemoryStore();
+    final controller = AppController(store: store);
+    await controller.initialize();
+    expect(await controller.setThemeMode(ThemeMode.dark), isTrue);
+    controller.dispose();
+
+    final restoredController = AppController(store: store);
+    await restoredController.initialize();
+
+    expect(store.themeMode, 'dark');
+    expect(restoredController.themeMode, ThemeMode.dark);
+    restoredController.dispose();
+  });
+
+  test('theme does not change when saving the preference fails', () async {
+    final store = _MemoryStore()..themeSaveSucceeds = false;
+    final controller = AppController(store: store);
+    await controller.initialize();
+
+    expect(await controller.setThemeMode(ThemeMode.dark), isFalse);
+    expect(controller.themeMode, ThemeMode.system);
+    controller.dispose();
   });
 
   test('request IDs remain unique when requests share a timestamp', () async {
