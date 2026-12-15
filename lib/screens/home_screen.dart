@@ -31,6 +31,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final destinations = isDonor
         ? [
             NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
+              label: 'Home',
+            ),
+            NavigationDestination(
               icon: _RequestBadge(
                 count: pendingRequestCount,
                 child: Icon(Icons.inbox_outlined),
@@ -53,6 +58,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ]
         : [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
+              label: 'Home',
+            ),
             NavigationDestination(
               icon: Icon(Icons.search),
               selectedIcon: Icon(Icons.manage_search),
@@ -79,11 +89,19 @@ class _HomeScreenState extends State<HomeScreen> {
       index: _selectedTab,
       children: isDonor
           ? [
+              _UserHomePage(
+                controller: widget.controller,
+                onOpenSection: (index) => setState(() => _selectedTab = index),
+              ),
               _DonorInbox(controller: widget.controller),
               _AvailabilityPage(controller: widget.controller),
               _ProfilePage(controller: widget.controller),
             ]
           : [
+              _UserHomePage(
+                controller: widget.controller,
+                onOpenSection: (index) => setState(() => _selectedTab = index),
+              ),
               _FindDonorsPage(controller: widget.controller),
               _MyRequestsPage(controller: widget.controller),
               _ProfilePage(controller: widget.controller),
@@ -191,6 +209,216 @@ class _RequestBadge extends StatelessWidget {
         isLabelVisible: count > 0,
         label: Text(count > 99 ? '99+' : '$count'),
         child: child,
+      );
+}
+
+class _UserHomePage extends StatelessWidget {
+  const _UserHomePage({
+    required this.controller,
+    required this.onOpenSection,
+  });
+
+  final AppController controller;
+  final ValueChanged<int> onOpenSection;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = controller.currentUser!;
+    final isDonor = user.role == AccountRole.donor;
+    final incoming =
+        isDonor ? controller.incomingRequests : const <DonationRequest>[];
+    final outgoing =
+        isDonor ? const <DonationRequest>[] : controller.outgoingRequests;
+    final availableDonors = isDonor ? 0 : controller.availableDonors.length;
+    final activeRequests = isDonor
+        ? incoming
+            .where((request) => request.status == RequestStatus.pending ||
+                request.status == RequestStatus.accepted)
+            .length
+        : outgoing
+            .where((request) => request.status == RequestStatus.pending ||
+                request.status == RequestStatus.accepted)
+            .length;
+    final pinLabels = isDonor
+        ? incoming.take(4).map((request) => request.bloodGroup).toList()
+        : controller.availableDonors
+            .take(4)
+            .map((donor) => donor.bloodGroup)
+            .toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      children: [
+        _PageHeading(
+          eyebrow: 'SIMULATION OVERVIEW',
+          title: 'Welcome, ${user.name.split(' ').first}',
+          subtitle: isDonor
+              ? 'Your local donation activity and availability.'
+              : 'Find blood donors and follow your requests.',
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFB92F45), Color(0xFFE76576)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: const Color(0x33FFFFFF),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      isDonor
+                          ? Icons.volunteer_activism
+                          : Icons.search_rounded,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isDonor
+                              ? (user.isAvailable
+                                  ? 'You are available'
+                                  : 'You are taking a break')
+                              : 'Donor search is ready',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          isDonor
+                              ? '${incoming.length} incoming request${incoming.length == 1 ? '' : 's'}'
+                              : '$availableDonors available donor${availableDonors == 1 ? '' : 's'} nearby',
+                          style: const TextStyle(
+                            color: Color(0xFFFFE9EC),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => onOpenSection(1),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF982936),
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: Text(isDonor ? 'View requests' : 'Find a donor'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: _HomeStatCard(
+                icon: isDonor
+                    ? Icons.inbox_outlined
+                    : Icons.person_search_outlined,
+                label: isDonor ? 'Incoming' : 'Donors',
+                value: isDonor ? '${incoming.length}' : '$availableDonors',
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _HomeStatCard(
+                icon: Icons.pending_actions_outlined,
+                label: 'Active',
+                value: '$activeRequests',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _SimulatedMapCard(
+          title: isDonor ? 'Requests around you' : 'Donors around you',
+          location: user.location,
+          pinLabels: pinLabels,
+          activityCount: isDonor ? incoming.length : availableDonors,
+          activityLabel: isDonor ? 'incoming request' : 'available donor',
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeStatCard extends StatelessWidget {
+  const _HomeStatCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF2DEDC),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: const Color(0xFFAD3140)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      value,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
+                    ),
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: const Color(0xFF716B65),
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       );
 }
 
