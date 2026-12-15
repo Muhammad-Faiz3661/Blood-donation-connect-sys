@@ -47,6 +47,9 @@ flutter run
    Accepting a request reveals contact details to the two profiles involved.
 4. Update your name, phone number, location, or blood group in **Profile**.
    The Profile tab also lets you copy your account ID or log out.
+5. Use the **Home** tab for a simulation overview of your portal, nearby
+   activity, and a local-area demo map. The map uses illustrative markers only
+   and does not access live location or map services.
 
 Profiles created before password login was introduced can set a password on
 their first login.

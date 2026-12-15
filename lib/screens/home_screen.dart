@@ -201,6 +201,7 @@ class _DonorInbox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = controller.currentUser!;
     final incoming = controller.incomingRequests;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -209,6 +210,15 @@ class _DonorInbox extends StatelessWidget {
           eyebrow: 'YOUR DONOR PORTAL',
           title: 'Requests',
           subtitle: 'People nearby who could use your help.',
+        ),
+        const SizedBox(height: 16),
+        _SimulatedMapCard(
+          title: 'Your area at a glance',
+          location: user.location,
+          pinLabels:
+              incoming.take(4).map((request) => request.bloodGroup).toList(),
+          activityCount: incoming.length,
+          activityLabel: 'incoming request',
         ),
         const SizedBox(height: 16),
         if (incoming.isEmpty)
@@ -471,6 +481,14 @@ class _FindDonorsPageState extends State<_FindDonorsPage> {
           title: 'Find a donor',
           subtitle:
               'Search available donors by blood group and area. Donors in your area appear first.',
+        ),
+        const SizedBox(height: 18),
+        _SimulatedMapCard(
+          title: 'Donors around you',
+          location: widget.controller.currentUser!.location,
+          pinLabels: matches.take(4).map((donor) => donor.bloodGroup).toList(),
+          activityCount: matches.length,
+          activityLabel: 'available donor',
         ),
         const SizedBox(height: 18),
         DropdownButtonFormField<String>(
@@ -1192,6 +1210,299 @@ class _ProfilePage extends StatelessWidget {
           ),
         ),
       );
+}
+
+class _SimulatedMapCard extends StatelessWidget {
+  const _SimulatedMapCard({
+    required this.title,
+    required this.location,
+    required this.pinLabels,
+    required this.activityCount,
+    required this.activityLabel,
+  });
+
+  static const _activityPinPositions = [
+    Offset(0.23, 0.30),
+    Offset(0.78, 0.27),
+    Offset(0.76, 0.75),
+    Offset(0.28, 0.76),
+  ];
+
+  final String title;
+  final String location;
+  final List<String> pinLabels;
+  final int activityCount;
+  final String activityLabel;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE7F0E7),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Text(
+                      'DEMO MAP',
+                      style: TextStyle(
+                        color: Color(0xFF34786F),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 172,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        CustomPaint(
+                          painter: _MapSimulationPainter(),
+                          size: Size.infinite,
+                        ),
+                        Positioned(
+                          left: constraints.maxWidth * 0.50 - 17,
+                          top: constraints.maxHeight * 0.52 - 17,
+                          child: const _MapHomePin(),
+                        ),
+                        for (var index = 0;
+                            index < pinLabels.length &&
+                                index < _activityPinPositions.length;
+                            index++)
+                          Positioned(
+                            left: constraints.maxWidth *
+                                    _activityPinPositions[index].dx -
+                                17,
+                            top: constraints.maxHeight *
+                                    _activityPinPositions[index].dy -
+                                17,
+                            child: _MapActivityPin(label: pinLabels[index]),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.location_on_outlined,
+                    size: 17,
+                    color: Color(0xFFAD3140),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      location,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                  Text(
+                    '$activityCount '
+                    '$activityLabel${activityCount == 1 ? '' : 's'}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: const Color(0xFF716B65),
+                        ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 5),
+              Text(
+                'Illustrative only · no live location data',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: const Color(0xFF716B65),
+                    ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+class _MapHomePin extends StatelessWidget {
+  const _MapHomePin();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: const Color(0xFF34786F),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 2),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x33000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: const Icon(Icons.home_rounded, color: Colors.white, size: 17),
+      );
+}
+
+class _MapActivityPin extends StatelessWidget {
+  const _MapActivityPin({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 34,
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: const Color(0xFFAD3140),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 2),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x33000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      );
+}
+
+class _MapSimulationPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    canvas.drawRect(bounds, Paint()..color = const Color(0xFFEAF0E5));
+
+    final parkPaint = Paint()..color = const Color(0xFFD8E8D2);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          size.width * 0.04,
+          size.height * 0.08,
+          size.width * 0.25,
+          size.height * 0.22,
+        ),
+        const Radius.circular(12),
+      ),
+      parkPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          size.width * 0.68,
+          size.height * 0.42,
+          size.width * 0.28,
+          size.height * 0.24,
+        ),
+        const Radius.circular(14),
+      ),
+      parkPaint,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(
+          size.width * 0.10,
+          size.height * 0.70,
+          size.width * 0.25,
+          size.height * 0.22,
+        ),
+        const Radius.circular(14),
+      ),
+      parkPaint,
+    );
+
+    final roadPaint = Paint()
+      ..color = const Color(0xFFFFFEFA)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 17;
+    final roadOne = Path()
+      ..moveTo(-size.width * 0.08, size.height * 0.43)
+      ..cubicTo(
+        size.width * 0.26,
+        size.height * 0.15,
+        size.width * 0.58,
+        size.height * 0.82,
+        size.width * 1.08,
+        size.height * 0.47,
+      );
+    final roadTwo = Path()
+      ..moveTo(size.width * 0.44, -size.height * 0.10)
+      ..cubicTo(
+        size.width * 0.36,
+        size.height * 0.30,
+        size.width * 0.72,
+        size.height * 0.63,
+        size.width * 0.58,
+        size.height * 1.10,
+      );
+    canvas
+      ..drawPath(roadOne, roadPaint)
+      ..drawPath(roadTwo, roadPaint);
+
+    final streetPaint = Paint()
+      ..color = const Color(0xFFD5DED0)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    for (var index = 1; index < 5; index++) {
+      final x = size.width * index / 5;
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x + size.width * 0.08, size.height),
+        streetPaint,
+      );
+    }
+    for (var index = 1; index < 4; index++) {
+      final y = size.height * index / 4;
+      canvas.drawLine(
+        Offset(0, y),
+        Offset(size.width, y - size.height * 0.04),
+        streetPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MapSimulationPainter oldDelegate) => false;
 }
 
 class _ProfileDetailTile extends StatelessWidget {
