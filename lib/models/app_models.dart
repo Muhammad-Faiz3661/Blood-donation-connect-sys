@@ -39,6 +39,8 @@ class AppUser {
     required this.location,
     required this.bloodGroup,
     required this.role,
+    this.email,
+    this.firebaseUid,
     this.passwordSalt,
     this.passwordHash,
     this.isAvailable = true,
@@ -50,6 +52,8 @@ class AppUser {
   final String location;
   final String bloodGroup;
   final AccountRole role;
+  final String? email;
+  final String? firebaseUid;
   final String? passwordSalt;
   final String? passwordHash;
   final bool isAvailable;
@@ -59,9 +63,12 @@ class AppUser {
     String? phone,
     String? location,
     String? bloodGroup,
+    String? email,
+    String? firebaseUid,
     bool? isAvailable,
     String? passwordSalt,
     String? passwordHash,
+    bool clearPasswordCredentials = false,
   }) => AppUser(
         id: id,
         name: name ?? this.name,
@@ -69,8 +76,14 @@ class AppUser {
         location: location ?? this.location,
         bloodGroup: bloodGroup ?? this.bloodGroup,
         role: role,
-        passwordSalt: passwordSalt ?? this.passwordSalt,
-        passwordHash: passwordHash ?? this.passwordHash,
+        email: email ?? this.email,
+        firebaseUid: firebaseUid ?? this.firebaseUid,
+        passwordSalt: clearPasswordCredentials
+            ? null
+            : passwordSalt ?? this.passwordSalt,
+        passwordHash: clearPasswordCredentials
+            ? null
+            : passwordHash ?? this.passwordHash,
         isAvailable: isAvailable ?? this.isAvailable,
       );
 
@@ -81,6 +94,8 @@ class AppUser {
         'location': location,
         'bloodGroup': bloodGroup,
         'role': role.name,
+        'email': email,
+        'firebaseUid': firebaseUid,
         'passwordSalt': passwordSalt,
         'passwordHash': passwordHash,
         'isAvailable': isAvailable,
@@ -96,6 +111,8 @@ class AppUser {
           (role) => role.name == json['role'],
           orElse: () => AccountRole.recipient,
         ),
+        email: json['email'] as String?,
+        firebaseUid: json['firebaseUid'] as String?,
         passwordSalt: json['passwordSalt'] as String?,
         passwordHash: json['passwordHash'] as String?,
         isAvailable: json['isAvailable'] as bool? ?? true,

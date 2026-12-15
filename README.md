@@ -7,8 +7,8 @@ availability and respond to requests.
 
 ## Features
 
-- Create donor or recipient profiles with contact details, location, blood
-  group, and a password.
+- Create donor or recipient profiles with email, contact details, location,
+  blood group, and a password.
 - Search available donors by blood group, name, or area. Donors whose area
   matches the recipient's area are listed first.
 - Send a request with a hospital or clinic, location, and optional note.
@@ -21,6 +21,9 @@ availability and respond to requests.
 - Edit profile details, copy the account ID, and log out from the Profile tab.
 - Choose a light or dark appearance, or follow the device theme; the choice is
   saved on the device and transitions smoothly.
+- Verify email addresses through Firebase Authentication before accessing an
+  account. Existing on-device accounts are linked to Firebase the first time
+  the owner logs in with their account ID, email, and password.
 
 ## Getting started
 
@@ -31,18 +34,33 @@ availability and respond to requests.
 
 ### Run the app
 
-From the project root, fetch dependencies and start the app on a connected
-device, emulator, or configured desktop target:
+This repository contains the Flutter app source but not an Android platform
+project. From the project root, create the Android scaffold and connect it to
+the existing **Blood-connect** Firebase project:
+
+```sh
+flutter create --platforms=android .
+dart pub global activate flutterfire_cli
+flutterfire configure --project=<firebase-project-id> --platforms=android
+```
+
+Use the Firebase project ID for **Blood-connect** in place of
+`<firebase-project-id>`. In the Firebase console, enable **Authentication →
+Sign-in method → Email/Password**. FlutterFire configuration registers the
+Android app and adds the platform configuration needed by Firebase Auth.
+
+Then fetch dependencies and run the app on an Android device or emulator:
 
 ```sh
 flutter pub get
-flutter run
+flutter run -d android
 ```
 
 ## Using Pulse
 
-1. Create a donor or recipient profile. Pulse displays a unique account ID
-   after creation; save it with your password to log in later.
+1. Create a donor or recipient profile with an email address. Verify the
+   address from the link Firebase sends; save the displayed account ID, email,
+   and password to log in later.
 2. Recipients can find donors, filter by blood group, search by name or area,
    and send a request. Requests are listed under **My requests**.
 3. Donors can change their availability and respond to incoming requests.
@@ -53,8 +71,9 @@ flutter run
    activity, and a local-area demo map. The map uses illustrative markers only
    and does not access live location or map services.
 
-Profiles created before password login was introduced can set a password on
-their first login.
+Existing device-local profiles are migrated to Firebase on first login by
+entering their account ID, email address, and current password. Email
+verification is required before the account can be used.
 
 ## Data, privacy, and safety
 
@@ -63,10 +82,12 @@ current device using `shared_preferences`; they are not synchronized between
 devices or backed by a server. Creating a profile on one device does not make
 it available to users on other devices.
 
-Passwords are salted and hashed locally, but this prototype does not provide
-production-grade authentication or access control. Do not use it to store
-sensitive information. A production service would need a secure backend,
-verified accounts, appropriate access controls, and protected data storage.
+Firebase Authentication manages new account credentials and email verification.
+During first-time migration, existing local password hashes are checked when
+present and then removed. Profiles and requests remain on the device and are
+not synced through Firebase. This prototype does not provide production-grade
+access control or protected profile storage; do not use it to store sensitive
+information.
 
 Pulse is not an emergency service. Blood type, donor eligibility, and donation
 arrangements must be confirmed by a qualified medical professional.

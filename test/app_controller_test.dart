@@ -1,6 +1,10 @@
+import 'dart:convert';
+
+import 'package:blood_donation_connect/data/email_auth_service.dart';
 import 'package:blood_donation_connect/data/local_store.dart';
 import 'package:blood_donation_connect/models/app_models.dart';
 import 'package:blood_donation_connect/state/app_controller.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,6 +58,81 @@ class _MemoryStore extends LocalStore {
   }
 }
 
+class _MemoryAuth implements EmailAuthService {
+  _MemoryAuth({String? signedInUserId}) {
+    if (signedInUserId != null) {
+      _currentUser = AuthenticatedIdentity(
+        uid: 'uid-$signedInUserId',
+        email: '$signedInUserId@example.com',
+        isEmailVerified: true,
+      );
+    }
+  }
+
+  final Map<String, AuthenticatedIdentity> _accounts = {};
+  final Map<String, String> _passwords = {};
+  AuthenticatedIdentity? _currentUser;
+  int _nextId = 0;
+
+  @override
+  AuthenticatedIdentity? get currentUser => _currentUser;
+
+  @override
+  Future<AuthenticatedIdentity> createAccount({
+    required String email,
+    required String password,
+  }) async {
+    final normalizedEmail = email.toLowerCase();
+    if (_accounts.containsKey(normalizedEmail)) {
+      throw const EmailAuthException('email-already-in-use');
+    }
+    final identity = AuthenticatedIdentity(
+      uid: 'firebase-${_nextId++}',
+      email: normalizedEmail,
+      isEmailVerified: false,
+    );
+    _accounts[normalizedEmail] = identity;
+    _passwords[normalizedEmail] = password;
+    _currentUser = identity;
+    return identity;
+  }
+
+  @override
+  Future<AuthenticatedIdentity> signIn({
+    required String email,
+    required String password,
+  }) async {
+    final normalizedEmail = email.toLowerCase();
+    if (_passwords[normalizedEmail] != password) {
+      throw const EmailAuthException('invalid-credential');
+    }
+    _currentUser = _accounts[normalizedEmail];
+    return _currentUser!;
+  }
+
+  @override
+  Future<AuthenticatedIdentity?> reloadCurrentUser() async => _currentUser;
+
+  @override
+  Future<void> sendVerificationEmail() async {}
+
+  @override
+  Future<void> signOut() async {
+    _currentUser = null;
+  }
+
+  void verifyCurrentEmail() {
+    final currentUser = _currentUser!;
+    final verifiedUser = AuthenticatedIdentity(
+      uid: currentUser.uid,
+      email: currentUser.email,
+      isEmailVerified: true,
+    );
+    _accounts[currentUser.email] = verifiedUser;
+    _currentUser = verifiedUser;
+  }
+}
+
 AppUser _user(String id, AccountRole role) => AppUser(
       id: id,
       name: id,
@@ -61,6 +140,18 @@ AppUser _user(String id, AccountRole role) => AppUser(
       location: 'City',
       bloodGroup: 'O+',
       role: role,
+      email: '$id@example.com',
+      firebaseUid: 'uid-$id',
+    );
+
+AppController _controller(
+  _MemoryStore store, {
+  DateTime Function()? now,
+}) =>
+    AppController(
+      store: store,
+      auth: _MemoryAuth(signedInUserId: store.currentUserId),
+      now: now,
     );
 
 DonationRequest _request({
@@ -101,12 +192,12 @@ void main() {
 
   test('theme preference persists across controller initialization', () async {
     final store = _MemoryStore();
-    final controller = AppController(store: store);
+    final controller = _controller(store);
     await controller.initialize();
     expect(await controller.setThemeMode(ThemeMode.dark), isTrue);
     controller.dispose();
 
-    final restoredController = AppController(store: store);
+    final restoredController = _controller(store);
     await restoredController.initialize();
 
     expect(store.themeMode, 'dark');
@@ -116,11 +207,24 @@ void main() {
 
   test('theme does not change when saving the preference fails', () async {
     final store = _MemoryStore()..themeSaveSucceeds = false;
-    final controller = AppController(store: store);
+    final controller = _controller(store);
     await controller.initialize();
 
     expect(await controller.setThemeMode(ThemeMode.dark), isFalse);
     expect(controller.themeMode, ThemeMode.system);
+    controller.dispose();
+  });
+
+  test('a saved local session does not bypass Firebase authentication', () async {
+    final store = _MemoryStore(
+      users: [_user('recipient', AccountRole.recipient)],
+      currentUserId: 'recipient',
+    );
+    final controller = AppController(store: store, auth: _MemoryAuth());
+    await controller.initialize();
+
+    expect(controller.currentUser, isNull);
+    expect(store.currentUserId, isNull);
     controller.dispose();
   });
 
@@ -133,8 +237,8 @@ void main() {
       ],
       currentUserId: 'recipient',
     );
-    final controller = AppController(
-      store: store,
+    final controller = _controller(
+      store,
       now: () => DateTime.fromMicrosecondsSinceEpoch(123),
     );
     await controller.initialize();
@@ -163,7 +267,7 @@ void main() {
       requests: [_request()],
       currentUserId: 'recipient',
     );
-    final controller = AppController(store: store);
+    final controller = _controller(store);
     await controller.initialize();
 
     expect(
@@ -190,7 +294,7 @@ void main() {
       requests: [_request()],
       currentUserId: 'donor',
     );
-    final controller = AppController(store: store);
+    final controller = _controller(store);
     await controller.initialize();
 
     expect(
@@ -205,6 +309,86 @@ void main() {
       await controller.updateRequestStatus('request', RequestStatus.completed),
       isTrue,
     );
+    controller.dispose();
+  });
+
+  test('new profiles remain blocked until their email is verified', () async {
+    final store = _MemoryStore();
+    final auth = _MemoryAuth();
+    final controller = AppController(store: store, auth: auth);
+    await controller.initialize();
+
+    await controller.createProfile(
+      name: 'New Donor',
+      phone: '1234567890',
+      location: 'City',
+      bloodGroup: 'O+',
+      role: AccountRole.donor,
+      email: 'donor@example.com',
+      password: 'secure-password',
+    );
+
+    expect(controller.currentUser, isNull);
+    expect(controller.isEmailVerificationPending, isTrue);
+    expect(controller.pendingVerificationEmail, 'donor@example.com');
+
+    await controller.signOut();
+    expect(
+      await controller.login(
+        userId: controller.users.single.id,
+        email: 'donor@example.com',
+        password: 'secure-password',
+      ),
+      isFalse,
+    );
+    expect(controller.isEmailVerificationPending, isTrue);
+
+    auth.verifyCurrentEmail();
+    expect(await controller.refreshEmailVerification(), isTrue);
+    expect(controller.currentUser?.email, 'donor@example.com');
+    expect(controller.isEmailVerificationPending, isFalse);
+
+    await controller.signOut();
+    expect(
+      await controller.login(
+        userId: controller.users.single.id,
+        email: 'donor@example.com',
+        password: 'secure-password',
+      ),
+      isTrue,
+    );
+    controller.dispose();
+  });
+
+  test('legacy local profiles are linked to Firebase before access', () async {
+    const salt = 'legacy-salt';
+    const password = 'legacy-password';
+    final legacyUser = AppUser(
+      id: 'legacy-id',
+      name: 'Legacy Donor',
+      phone: '1234567890',
+      location: 'City',
+      bloodGroup: 'O+',
+      role: AccountRole.donor,
+      passwordSalt: salt,
+      passwordHash: sha256.convert(utf8.encode('$salt:$password')).toString(),
+    );
+    final store = _MemoryStore(users: [legacyUser]);
+    final auth = _MemoryAuth();
+    final controller = AppController(store: store, auth: auth);
+    await controller.initialize();
+
+    expect(
+      await controller.login(
+        userId: 'legacy-id',
+        email: 'legacy@example.com',
+        password: password,
+      ),
+      isFalse,
+    );
+    expect(controller.isEmailVerificationPending, isTrue);
+    expect(store.users.single.firebaseUid, isNotNull);
+    expect(store.users.single.passwordHash, isNull);
     controller.dispose();
   });
 }

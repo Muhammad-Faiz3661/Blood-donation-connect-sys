@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/email_auth_service.dart';
 import '../models/app_models.dart';
 import '../state/app_controller.dart';
 
@@ -18,6 +19,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _phoneController = TextEditingController();
   final _locationController = TextEditingController();
   final _userIdController = TextEditingController();
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   AccountRole _role = AccountRole.recipient;
@@ -26,6 +28,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _saving = false;
   bool _isCreatingProfile = false;
   String? _loginError;
+  String? _verificationError;
 
   @override
   void initState() {
@@ -39,6 +42,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _phoneController.dispose();
     _locationController.dispose();
     _userIdController.dispose();
+    _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -49,24 +53,34 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final controller = widget.controller;
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
-    await controller.createProfile(
-      name: _nameController.text,
-      phone: _phoneController.text,
-      location: _locationController.text,
-      bloodGroup: _bloodGroup,
-      role: _role,
-      password: _passwordController.text,
-    );
-    final accountId = controller.currentUser?.id;
-    if (accountId != null) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('Profile created. Your account ID is $accountId'),
-          duration: const Duration(seconds: 8),
-        ),
+    try {
+      await controller.createProfile(
+        name: _nameController.text,
+        phone: _phoneController.text,
+        location: _locationController.text,
+        bloodGroup: _bloodGroup,
+        role: _role,
+        email: _emailController.text,
+        password: _passwordController.text,
       );
+      final accountId = controller.pendingVerificationProfile?.id;
+      if (accountId != null && mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Profile created. Your account ID is $accountId'),
+            duration: const Duration(seconds: 8),
+          ),
+        );
+      }
+    } on EmailAuthException catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(_authErrorMessage(error))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
-    if (mounted) setState(() => _saving = false);
   }
 
   Future<void> _login() async {
@@ -75,16 +89,82 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _saving = true;
       _loginError = null;
     });
-    final success = await widget.controller.login(
-      userId: _userIdController.text,
-      password: _passwordController.text,
-    );
-    if (!mounted) return;
-    setState(() {
-      _saving = false;
-      if (!success) _loginError = 'ID or password is incorrect.';
-    });
+    try {
+      final success = await widget.controller.login(
+        userId: _userIdController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+      setState(() {
+        if (!success && !widget.controller.isEmailVerificationPending) {
+          _loginError = 'ID, email, or password is incorrect.';
+        }
+      });
+    } on EmailAuthException catch (error) {
+      if (mounted) setState(() => _loginError = _authErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
+
+  Future<void> _refreshEmailVerification() async {
+    setState(() {
+      _saving = true;
+      _verificationError = null;
+    });
+    try {
+      final verified = await widget.controller.refreshEmailVerification();
+      if (!verified && mounted) {
+        setState(() {
+          _verificationError =
+              'Email is not verified yet. Open the link we sent, then try again.';
+        });
+      }
+    } on EmailAuthException catch (error) {
+      if (mounted) {
+        setState(() => _verificationError = _authErrorMessage(error));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _resendVerificationEmail() async {
+    setState(() {
+      _saving = true;
+      _verificationError = null;
+    });
+    try {
+      await widget.controller.resendVerificationEmail();
+      if (mounted) {
+        setState(() {
+          _verificationError = 'A new verification email has been sent.';
+        });
+      }
+    } on EmailAuthException catch (error) {
+      if (mounted) {
+        setState(() => _verificationError = _authErrorMessage(error));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String _authErrorMessage(EmailAuthException error) => switch (error.code) {
+        'email-already-in-use' => 'An account already uses this email address.',
+        'invalid-email' => 'Enter a valid email address.',
+        'weak-password' => 'Choose a stronger password.',
+        'invalid-credential' ||
+        'user-not-found' ||
+        'wrong-password' =>
+          'ID, email, or password is incorrect.',
+        'too-many-requests' =>
+          'Too many attempts. Wait a little and try again.',
+        'network-request-failed' =>
+          'Could not reach the verification service. Check your connection.',
+        _ => 'Email authentication failed. Please try again.',
+      };
 
   final _loginFormKey = GlobalKey<FormState>();
 
@@ -92,6 +172,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final profiles = widget.controller.users;
     final colorScheme = Theme.of(context).colorScheme;
+    if (widget.controller.isEmailVerificationPending) {
+      return _verificationScreen(context, colorScheme);
+    }
     return Scaffold(
       body: DecoratedBox(
         decoration: BoxDecoration(
@@ -237,6 +320,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               setState(() => _role = selection.first),
                         ),
                         const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          decoration: const InputDecoration(
+                            labelText: 'Email address',
+                            prefixIcon: Icon(Icons.email_outlined),
+                          ),
+                          validator: _validateEmail,
+                        ),
+                        const SizedBox(height: 12),
                         TextFormField(
                           controller: _nameController,
                           textCapitalization: TextCapitalization.words,
@@ -399,6 +493,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          decoration: const InputDecoration(
+                            labelText: 'Email address',
+                            prefixIcon: Icon(Icons.email_outlined),
+                          ),
+                          validator: _validateEmail,
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
                           controller: _passwordController,
                           obscureText: !_showPassword,
                           decoration: InputDecoration(
@@ -468,6 +573,93 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
       ),
     );
+  }
+
+  Widget _verificationScreen(BuildContext context, ColorScheme colorScheme) {
+    final email = widget.controller.pendingVerificationEmail ?? '';
+    final profile = widget.controller.pendingVerificationProfile;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.mark_email_unread_outlined,
+                    size: 64,
+                    color: colorScheme.primary,
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Verify your email',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Open the verification link sent to $email. You must verify this address before signing in.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          height: 1.45,
+                        ),
+                  ),
+                  if (profile != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'Account ID: ${profile.id}',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                  ],
+                  if (_verificationError != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      _verificationError!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: colorScheme.error),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _saving ? null : _refreshEmailVerification,
+                      icon: const Icon(Icons.verified_outlined),
+                      label: Text(
+                        _saving ? 'Checking...' : "I've verified my email",
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _saving ? null : _resendVerificationEmail,
+                    child: const Text('Resend verification email'),
+                  ),
+                  TextButton(
+                    onPressed: _saving ? null : widget.controller.signOut,
+                    child: const Text('Sign out'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String? _validateEmail(String? value) {
+    final email = value?.trim() ?? '';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      return 'Enter a valid email address';
+    }
+    return null;
   }
 }
 

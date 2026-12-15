@@ -1,18 +1,23 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 
+import '../data/email_auth_service.dart';
 import '../data/local_store.dart';
 import '../models/app_models.dart';
 
 class AppController extends ChangeNotifier {
-  AppController({LocalStore? store, DateTime Function()? now})
-      : _store = store ?? LocalStore(),
+  AppController({
+    LocalStore? store,
+    EmailAuthService? auth,
+    DateTime Function()? now,
+  })  : _store = store ?? LocalStore(),
+        _auth = auth ?? FirebaseEmailAuthService(),
         _now = now ?? DateTime.now;
 
   final LocalStore _store;
+  final EmailAuthService _auth;
   final DateTime Function() _now;
   List<AppUser> _users = [];
   List<DonationRequest> _requests = [];
@@ -30,21 +35,97 @@ class AppController extends ChangeNotifier {
   List<AppUser> get users => List.unmodifiable(_users);
   List<DonationRequest> get requests => List.unmodifiable(_requests);
 
+  bool get isEmailVerificationPending {
+    final identity = _auth.currentUser;
+    return identity != null &&
+        !identity.isEmailVerified &&
+        _profileForIdentity(identity) != null;
+  }
+
+  String? get pendingVerificationEmail =>
+      isEmailVerificationPending ? _auth.currentUser?.email : null;
+
+  AppUser? get pendingVerificationProfile {
+    final identity = _auth.currentUser;
+    if (identity == null || identity.isEmailVerified) return null;
+    return _profileForIdentity(identity);
+  }
+
   Future<void> initialize() async {
     _users = await _store.loadUsers();
     _requests = await _store.loadRequests();
-    _currentUserId = await _store.loadCurrentUserId();
     final savedThemeMode = await _store.loadThemeMode();
     themeMode = ThemeMode.values.firstWhere(
       (mode) => mode.name == savedThemeMode,
       orElse: () => ThemeMode.system,
     );
-    if (!_users.any((user) => user.id == _currentUserId)) {
+    final identity = _auth.currentUser;
+    final profile = identity == null ? null : _profileForIdentity(identity);
+    if (identity?.isEmailVerified == true && profile != null) {
+      _currentUserId = profile.id;
+      await _store.saveCurrentUserId(profile.id);
+    } else {
       _currentUserId = null;
+      await _store.saveCurrentUserId(null);
+      if (identity != null && profile == null) {
+        await _auth.signOut();
+      }
     }
     isLoading = false;
     notifyListeners();
   }
+
+  AppUser? _profileForIdentity(AuthenticatedIdentity identity) {
+    for (final user in _users) {
+      if (user.firebaseUid == identity.uid) return user;
+    }
+    return null;
+  }
+
+  Future<void> createProfile({
+    required String name,
+    required String phone,
+    required String location,
+    required String bloodGroup,
+    required AccountRole role,
+    required String email,
+    required String password,
+  }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    final identity = await _auth.createAccount(
+      email: normalizedEmail,
+      password: password,
+    );
+    final user = AppUser(
+      id: _newUserId(),
+      name: name.trim(),
+      phone: phone.trim(),
+      location: location.trim(),
+      bloodGroup: bloodGroup,
+      role: role,
+      email: normalizedEmail,
+      firebaseUid: identity.uid,
+    );
+    _users = [..._users, user];
+    _currentUserId = null;
+    await _store.saveUsers(_users);
+    await _store.saveCurrentUserId(null);
+    notifyListeners();
+    await _auth.sendVerificationEmail();
+  }
+
+  Future<bool> refreshEmailVerification() async {
+    final identity = await _auth.reloadCurrentUser();
+    if (identity == null || !identity.isEmailVerified) return false;
+    final profile = _profileForIdentity(identity);
+    if (profile == null) return false;
+    _currentUserId = profile.id;
+    await _store.saveCurrentUserId(profile.id);
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> resendVerificationEmail() => _auth.sendVerificationEmail();
 
   Future<bool> setThemeMode(ThemeMode mode) async {
     final saved = await _store.saveThemeMode(mode.name);
@@ -97,34 +178,9 @@ class AppController extends ChangeNotifier {
     return null;
   }
 
-  Future<void> createProfile({
-    required String name,
-    required String phone,
-    required String location,
-    required String bloodGroup,
-    required AccountRole role,
-    required String password,
-  }) async {
-    final salt = _newPasswordSalt();
-    final user = AppUser(
-      id: _newUserId(),
-      name: name.trim(),
-      phone: phone.trim(),
-      location: location.trim(),
-      bloodGroup: bloodGroup,
-      role: role,
-      passwordSalt: salt,
-      passwordHash: _hashPassword(password, salt),
-    );
-    _users = [..._users, user];
-    _currentUserId = user.id;
-    await _store.saveUsers(_users);
-    await _store.saveCurrentUserId(user.id);
-    notifyListeners();
-  }
-
   Future<bool> login({
     required String userId,
+    required String email,
     required String password,
   }) async {
     final normalizedId = userId.trim().toLowerCase();
@@ -134,21 +190,58 @@ class AppController extends ChangeNotifier {
     if (matchingUsers.isEmpty) return false;
 
     var user = matchingUsers.first;
-    final salt = user.passwordSalt;
-    final passwordHash = user.passwordHash;
-    if (salt == null || passwordHash == null) {
-      final newSalt = _newPasswordSalt();
-      final upgradedUser = user.copyWith(
-        passwordSalt: newSalt,
-        passwordHash: _hashPassword(password, newSalt),
+    final normalizedEmail = email.trim().toLowerCase();
+    if (user.email != null && user.email!.toLowerCase() != normalizedEmail) {
+      return false;
+    }
+
+    AuthenticatedIdentity identity;
+    if (user.firebaseUid != null) {
+      if (user.email == null) return false;
+      identity = await _auth.signIn(email: normalizedEmail, password: password);
+      if (identity.uid != user.firebaseUid) {
+        await _auth.signOut();
+        return false;
+      }
+    } else {
+      final salt = user.passwordSalt;
+      final passwordHash = user.passwordHash;
+      if (salt != null &&
+          passwordHash != null &&
+          _hashPassword(password, salt) != passwordHash) {
+        return false;
+      }
+
+      try {
+        identity = await _auth.createAccount(
+          email: normalizedEmail,
+          password: password,
+        );
+      } on EmailAuthException catch (error) {
+        if (error.code != 'email-already-in-use') rethrow;
+        identity = await _auth.signIn(
+          email: normalizedEmail,
+          password: password,
+        );
+      }
+
+      final linkedUser = user.copyWith(
+        email: normalizedEmail,
+        firebaseUid: identity.uid,
+        clearPasswordCredentials: true,
       );
-      final updatedUsers = _users
-          .map((item) => item.id == user.id ? upgradedUser : item)
+      _users = _users
+          .map((item) => item.id == user.id ? linkedUser : item)
           .toList();
-      await _store.saveUsers(updatedUsers);
-      _users = updatedUsers;
-      user = upgradedUser;
-    } else if (_hashPassword(password, salt) != passwordHash) {
+      await _store.saveUsers(_users);
+      user = linkedUser;
+    }
+
+    if (!identity.isEmailVerified) {
+      _currentUserId = null;
+      await _store.saveCurrentUserId(null);
+      await _auth.sendVerificationEmail();
+      notifyListeners();
       return false;
     }
 
@@ -159,6 +252,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    await _auth.signOut();
     _currentUserId = null;
     await _store.saveCurrentUserId(null);
     notifyListeners();
@@ -300,13 +394,6 @@ class AppController extends ChangeNotifier {
       suffix++;
     }
     return id;
-  }
-
-  String _newPasswordSalt() {
-    final random = Random.secure();
-    return List<int>.generate(16, (_) => random.nextInt(256))
-        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-        .join();
   }
 
   String _hashPassword(String password, String salt) =>

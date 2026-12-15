@@ -1243,6 +1243,14 @@ class _ProfilePage extends StatelessWidget {
               ),
         ),
         const SizedBox(height: 10),
+        if (user.email != null) ...[
+          _ProfileDetailTile(
+            icon: Icons.email_rounded,
+            label: 'Verified email',
+            value: user.email!,
+          ),
+          const SizedBox(height: 8),
+        ],
         _ProfileDetailTile(
           icon: Icons.phone_rounded,
           label: 'Phone number',
